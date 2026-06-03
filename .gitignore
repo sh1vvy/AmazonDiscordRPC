@@ -1,0 +1,5 @@
+node_modules/
+token.json
+.DS_Store
+.claude/
+*.log

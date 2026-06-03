@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "Amazon Music Discord RPC",
+  "version": "1.0.0",
+  "description": "Shows your Amazon Music track in Discord Rich Presence",
+  "permissions": ["tabs", "offscreen"],
+  "host_permissions": [
+    "https://music.amazon.com/*",
+    "https://music.amazon.in/*",
+    "https://music.amazon.co.uk/*",
+    "https://music.amazon.de/*",
+    "https://music.amazon.fr/*",
+    "https://music.amazon.it/*",
+    "https://music.amazon.es/*",
+    "https://music.amazon.co.jp/*",
+    "https://music.amazon.com.au/*",
+    "https://music.amazon.com.br/*",
+    "https://music.amazon.com.mx/*",
+    "https://music.amazon.ca/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://music.amazon.com/*",
+        "https://music.amazon.in/*",
+        "https://music.amazon.co.uk/*",
+        "https://music.amazon.de/*",
+        "https://music.amazon.fr/*",
+        "https://music.amazon.it/*",
+        "https://music.amazon.es/*",
+        "https://music.amazon.co.jp/*",
+        "https://music.amazon.com.au/*",
+        "https://music.amazon.com.br/*",
+        "https://music.amazon.com.mx/*",
+        "https://music.amazon.ca/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
