@@ -108,6 +108,43 @@ async function getArtistPhotoExact(artist) {
   }
 }
 
+// Look up a track's Spotify ID by title+artist — used to build a song.link
+// URL where the listener picks their own streaming platform.
+const trackIdCache = new Map(); // "title|artist" → Spotify track ID or null
+
+async function getSpotifyTrackId(title, artist) {
+  if (!title || !artist) return null;
+  const key = `${title}|${artist}`;
+  if (trackIdCache.has(key)) return trackIdCache.get(key);
+
+  const token = await getSpotifyToken();
+  if (!token) return null;
+
+  try {
+    // Spotify's search supports field qualifiers — track:"X" artist:"Y" is
+    // far more precise than a generic query.
+    const q = encodeURIComponent(
+      `track:"${title}" artist:"${splitArtists(artist)[0] || artist}"`
+    );
+    const res = await fetch(
+      `https://api.spotify.com/v1/search?q=${q}&type=track&limit=1`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (!res.ok) {
+      trackIdCache.set(key, null);
+      return null;
+    }
+    const data = await res.json();
+    const id = data.tracks?.items?.[0]?.id || null;
+    trackIdCache.set(key, id);
+    if (id) console.log("[Spotify] track id for", title, "→", id);
+    return id;
+  } catch (e) {
+    console.error("[Spotify] track search error:", e.message);
+    return null;
+  }
+}
+
 // Shorten a URL — Discord caps small_image at 300 chars but our Cloudinary
 // composite URL is ~380. Tries TinyURL first, falls back to is.gd. Cache
 // aggressively — each pair shortens once.
@@ -279,13 +316,33 @@ async function setActivity(track) {
     return;
   }
 
-  // Fetch album art (iTunes) and artist image (Spotify, possibly composited) in parallel.
-  const [albumArt, artistPhoto] = await Promise.all([
+  // Fetch album art (iTunes), artist image (Spotify, possibly composited), and
+  // a Spotify track ID (for the song.link click-through) — all in parallel.
+  const [albumArt, artistPhoto, spotifyTrackId] = await Promise.all([
     track.title && track.artist
       ? getITunesArt(track.title, track.artist)
       : null,
     getArtistImage(track.artist),
+    getSpotifyTrackId(track.title, track.artist),
   ]);
+
+  // Click-through URLs. Large image → song.link page that lets the viewer
+  // pick their own streaming service (Spotify, Apple, YT Music, Amazon, …).
+  // Falls back to an Amazon Music search if we couldn't find the track on
+  // Spotify. Small image → Amazon Music artist search (no universal artist
+  // equivalent to song.link).
+  const albumUrl = spotifyTrackId
+    ? `https://song.link/s/${spotifyTrackId}`
+    : track.title
+    ? `https://music.amazon.com/search/${encodeURIComponent(
+        `${track.title} ${track.artist || ""}`.trim()
+      )}`
+    : undefined;
+  const artistUrl = track.artist
+    ? `https://music.amazon.com/search/${encodeURIComponent(
+        splitArtists(track.artist)[0] || track.artist
+      )}`
+    : undefined;
 
   const activity = {
     // Override the activity name (defaults to app name) so the compact view in
@@ -298,9 +355,11 @@ async function setActivity(track) {
     assets: {
       large_image: albumArt || undefined,
       large_text: track.album || undefined,
+      large_url: albumUrl,
       // Artist photo from Spotify; falls back to the Amazon Music logo asset.
       small_image: artistPhoto || "amazon_music",
       small_text: track.artist || "Amazon Music",
+      small_url: artistUrl,
     },
     instance: false,
   };
