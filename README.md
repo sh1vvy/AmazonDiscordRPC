@@ -2,9 +2,9 @@
 
 Discord Rich Presence for the Amazon Music web player. Shows what you're listening to in your Discord status — title, artist, album art, progress bar, artist photo overlay — the same way Spotify does it.
 
-```
-<img width="320" height="144" alt="screenshot" src="https://github.com/user-attachments/assets/ff0841e9-0b5e-4a69-8902-713164c2feeb" />
-```
+<p align="center">
+  <img width="320" height="144" alt="Discord activity card showing Homewrecker by sombr on Amazon Music with album art, progress bar, and artist photo overlay" src="https://github.com/user-attachments/assets/ff0841e9-0b5e-4a69-8902-713164c2feeb" />
+</p>
 
 ## Features
 
