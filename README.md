@@ -2,19 +2,9 @@
 
 Discord Rich Presence for the Amazon Music web player. Shows what you're listening to in your Discord status — title, artist, album art, progress bar, artist photo overlay — the same way Spotify does it.
 
-```
-┌────────────────────────────────────────────────────────┐
-│ Listening to Martin Garrix & Ed Sheeran on Amazon Music│
-├────────────────────────────────────────────────────────┤
-│ ┌────────┐  Repeat It                                  │
-│ │ album  │  Martin Garrix & Ed Sheeran                 │
-│ │  art   │  ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━         │
-│ │   ⊙    │  00:35                              03:11   │
-│ └────────┘                                             │
-│   ↑                                                    │
-│   artist photo overlay (split for multi-artist tracks) │
-└────────────────────────────────────────────────────────┘
-```
+<p align="center">
+  <img src="docs/preview.png" alt="Discord activity card showing Homewrecker by sombr playing on Amazon Music, with album art, progress bar, and artist photo overlay" width="380">
+</p>
 
 ## Features
 
