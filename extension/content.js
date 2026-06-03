@@ -36,8 +36,11 @@ function forceScrubberVisible() {
 function getTrackInfo() {
   const titleEl = document.querySelector('[data-testid="MiniPlayer_Title"]');
   const artistEl = document.querySelector('[data-testid="MiniPlayer_Subtitle"]');
-  const albumContainer = document.querySelector('[data-testid="ListItemImage,MiniPlayer_Image"]');
-  const playPauseBtn = document.querySelector('[data-testid="MiniPlayer_Pause"]');
+  // The button testid switches between "MiniPlayer_Pause" (while playing) and
+  // "MiniPlayer_Play" (while paused) — its presence tells us the state directly.
+  const isPaused = !!document.querySelector(
+    '[data-testid="IconButton,MiniPlayer_Play"]'
+  );
   const elapsedEl = document.querySelector('[data-testid="Scrubber_TimeElapsed"]');
   const remainingEl = document.querySelector('[data-testid="Scrubber_TimeRemaining"]');
 
@@ -48,20 +51,11 @@ function getTrackInfo() {
   const duration =
     elapsed != null && remaining != null ? elapsed + remaining : null;
 
-  const paused =
-    playPauseBtn?.getAttribute("aria-label")?.toLowerCase().includes("play") ?? false;
-
-  // Amazon URL like `..._L._UR64,64_.jpg` → strip the size modifier to get the original
-  const imgEl = albumContainer?.querySelector("img");
-  const albumArt = imgEl?.src?.replace(/\._[A-Z0-9,]+_(?=\.\w+$)/, "") || null;
-
   return {
     type: "track",
     title: titleEl.textContent.trim(),
     artist: artistEl?.textContent.trim() || "",
-    album: imgEl?.alt || "",
-    albumArt,
-    paused,
+    paused: isPaused,
     elapsed,
     duration,
   };
