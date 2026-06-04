@@ -345,11 +345,14 @@ async function setActivity(track) {
     : undefined;
 
   const activity = {
-    // Override the activity name (defaults to app name) so the compact view in
-    // Discord's member list shows the artist while still keeping Amazon Music
-    // branding in the "Listening to …" header.
-    name: track.artist ? `${track.artist} on Amazon Music` : "Amazon Music",
+    name: "Amazon Music",
     type: ACTIVITY_LISTENING,
+    // status_display_type controls which field Discord shows in the compact
+    // member-list view. 1 = STATE (artist). This gives us "🎵 Artist" compact
+    // while keeping the clean "Listening to Amazon Music" header in the
+    // expanded profile popout — the trick Music Presence figured out for
+    // Apple Music, that's NOT actually Spotify-exclusive.
+    status_display_type: 1,
     details: track.title,
     state: track.artist,
     assets: {
@@ -361,6 +364,11 @@ async function setActivity(track) {
       small_text: track.artist || "Amazon Music",
       small_url: artistUrl,
     },
+    // Button only when we have a real song.link URL (skipped on the Amazon
+    // search fallback). Discord allows up to 2 — we only ever want this one.
+    buttons: spotifyTrackId
+      ? [{ label: "Listen on song.link", url: albumUrl }]
+      : undefined,
     instance: false,
   };
 

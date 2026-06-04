@@ -3,7 +3,7 @@
   "name": "Amazon Music Discord RPC",
   "version": "1.0.0",
   "description": "Shows your Amazon Music track in Discord Rich Presence",
-  "permissions": ["tabs", "offscreen"],
+  "permissions": ["tabs", "offscreen", "storage"],
   "host_permissions": [
     "https://music.amazon.com/*",
     "https://music.amazon.in/*",
