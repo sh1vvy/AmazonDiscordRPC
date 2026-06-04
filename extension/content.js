@@ -1,13 +1,57 @@
 // Scrapes the Amazon Music player bar and sends track updates via chrome.runtime
 // (bypasses Amazon Music's CSP — chrome.runtime is internal Chrome IPC, not a network request)
 
-console.log("[AmazonRPC] content script loaded");
+// Unique id per content-script instance, used for leader election when the user
+// has more than one Amazon Music tab open. Without this, both tabs race to
+// write to the same WebSocket and the Discord status flickers between them.
+const tabId = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const LEADER_STALE_MS = 5000;
+
+console.log("[AmazonRPC] content script loaded", tabId);
 
 function sendToRPC(payload) {
-  console.log("[AmazonRPC] sending:", payload);
-  chrome.runtime.sendMessage(payload).catch((e) =>
-    console.warn("[AmazonRPC] sendMessage failed:", e)
-  );
+  try {
+    chrome.runtime.sendMessage(payload).catch((e) => {
+      // "Extension context invalidated" fires harmlessly after extension
+      // reloads on the old content script; the user just needs to refresh.
+      if (!/context invalidated/i.test(e?.message ?? "")) {
+        console.warn("[AmazonRPC] sendMessage failed:", e);
+      }
+    });
+  } catch (e) {
+    if (!/context invalidated/i.test(e?.message ?? "")) throw e;
+  }
+}
+
+// Returns true if this tab should be the one sending updates right now.
+// Rules:
+//  - If I'm currently playing → claim/maintain leadership (last playing tab wins).
+//  - If I'm paused but I was the leader → keep it; my "paused" update tells the
+//    bridge to clear, which is the right behavior when nothing else is playing.
+//  - If I'm paused and another tab is leader → defer to them silently.
+//  - If the existing leader hasn't checked in for LEADER_STALE_MS (tab closed),
+//    the next caller is allowed to take over.
+async function isLeader(currentlyPlaying) {
+  const { activeTabId, leaderTs } = await chrome.storage.session.get([
+    "activeTabId",
+    "leaderTs",
+  ]);
+  const now = Date.now();
+  const stale = !leaderTs || now - leaderTs > LEADER_STALE_MS;
+
+  if (currentlyPlaying) {
+    if (!activeTabId || activeTabId === tabId || stale) {
+      await chrome.storage.session.set({ activeTabId: tabId, leaderTs: now });
+      return true;
+    }
+    return false;
+  }
+  // paused
+  if (activeTabId === tabId) {
+    await chrome.storage.session.set({ leaderTs: now });
+    return true;
+  }
+  return stale; // if nobody else is alive, fall back to letting us report
 }
 
 let lastPayload = null;
@@ -61,9 +105,36 @@ function getTrackInfo() {
   };
 }
 
-function sendUpdate() {
+async function sendUpdate() {
+  // Detect dead extension context (user reloaded the extension while this old
+  // content script is still ticking). Stop everything if so.
+  if (!chrome.runtime?.id) {
+    shutdown();
+    return;
+  }
+
   forceScrubberVisible();
   const info = getTrackInfo();
+
+  // Leader election — only one tab talks to the bridge at a time.
+  // currentlyPlaying = there's a track AND it's not paused.
+  const currentlyPlaying = !!info && !info.paused;
+  let leader;
+  try {
+    leader = await isLeader(currentlyPlaying);
+  } catch (e) {
+    if (/context invalidated/i.test(e?.message ?? "")) {
+      shutdown();
+      return;
+    }
+    throw e;
+  }
+  if (!leader) {
+    // Reset our local dedup so that if we later become the leader, we don't
+    // skip the first update thinking it's a duplicate.
+    lastPayload = null;
+    return;
+  }
 
   // Skip if nothing changed
   const payload = info ? JSON.stringify(info) : "null";
@@ -73,10 +144,15 @@ function sendUpdate() {
   sendToRPC(info || { type: "clear" });
 }
 
-// Poll every second — MutationObserver alone misses timestamp ticks
-setInterval(sendUpdate, 1000);
+function shutdown() {
+  clearInterval(pollHandle);
+  observer?.disconnect();
+}
 
-// Also react immediately on DOM mutations (track changes)
+// Poll every second — MutationObserver alone misses timestamp ticks.
+// Held in module-scope vars so isLeader() can stop them if the extension
+// context gets invalidated.
+const pollHandle = setInterval(sendUpdate, 1000);
 const observer = new MutationObserver(sendUpdate);
 observer.observe(document.body, { childList: true, subtree: true });
 
