@@ -95,10 +95,25 @@ function getTrackInfo() {
   const duration =
     elapsed != null && remaining != null ? elapsed + remaining : null;
 
+  // Amazon Music's mini player doesn't expose the currently-playing album.
+  // The page header (PageHeaderMetadata_Headline) DOES show it — but only if
+  // the user is on an album page. On artist/playlist/home pages that header
+  // contains something else (artist name, playlist name, etc.) and using it
+  // as an "album hint" gives nonsense matches. Gate the hint on the URL
+  // containing /albums/ so we only send it when we know it's an album name.
+  const onAlbumPage = /\/albums\//.test(window.location.pathname);
+  const headerEl = document.querySelector(
+    '[data-testid="PageHeaderMetadata_Headline"]'
+  );
+  const albumHint = onAlbumPage
+    ? headerEl?.textContent?.trim() || null
+    : null;
+
   return {
     type: "track",
     title: titleEl.textContent.trim(),
     artist: artistEl?.textContent.trim() || "",
+    albumHint,
     paused: isPaused,
     elapsed,
     duration,
