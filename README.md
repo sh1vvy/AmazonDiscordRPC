@@ -105,4 +105,4 @@ Open [music.amazon.com](https://music.amazon.com), play a song, and check Discor
 
 ## License
 
-MIT.
+[MIT](LICENSE)
